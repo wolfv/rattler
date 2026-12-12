@@ -25,6 +25,11 @@ pub enum AzureUrlError {
     InvalidKey { key: String, reason: &'static str },
 
     #[error(
+        "Azure endpoint keys must not contain a query or fragment; write `<host>` or `<host>/<account>`"
+    )]
+    KeyQueryOrFragment,
+
+    #[error(
         "`{0}` is not a valid Azure storage account name: account names are 3-24 characters of \
          lowercase letters and digits only"
     )]

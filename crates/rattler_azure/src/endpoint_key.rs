@@ -17,6 +17,10 @@ pub struct AzureEndpointKey {
 impl AzureEndpointKey {
     /// Parses `<host>`, whose first label is the account, or `<host>/<account>`.
     pub fn parse(key: &str) -> Result<Self, AzureUrlError> {
+        // Reject pasted SAS URLs before any validation error can echo the signature.
+        if key.contains(['?', '#']) {
+            return Err(AzureUrlError::KeyQueryOrFragment);
+        }
         reject_stripped_characters(key)?;
         let Some((authority, account)) = key.split_once('/') else {
             return Self::host_style(&AzureHost::parse(key)?);
@@ -113,6 +117,20 @@ mod tests {
             })
             .collect();
         insta::assert_yaml_snapshot!(canonical);
+    }
+
+    #[test]
+    fn key_errors_do_not_echo_sas_signatures() {
+        for key in [
+            "acct.blob.core.windows.net?sig=SECRET",
+            "proxy.internal/accta?sv=1&sig=SECRET",
+            "proxy.internal/accta/general?sig=SECRET\n",
+            "proxy.internal/accta#sig=SECRET",
+        ] {
+            let err = AzureEndpointKey::parse(key).unwrap_err();
+            assert!(!err.to_string().contains("SECRET"));
+            assert!(!format!("{err:?}").contains("SECRET"));
+        }
     }
 
     #[test]
